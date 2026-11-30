@@ -1,0 +1,18 @@
+name: Deploy to Tencent CloudBase
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    name: Deploy static site to CloudBase
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Deploy static to Tencent CloudBase
+        uses: TencentCloudBase/cloudbase-action@v2
+        with:
+          secretId: ${{ secrets.SECRET_ID }}
+          secretKey: ${{ secrets.SECRET_KEY }}
+          envId: left-muskox-d9gu9n87j27c6304c
+          staticSrcPath: site
