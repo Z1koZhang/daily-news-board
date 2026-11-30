@@ -1,21 +1,69 @@
 name: Deploy to Tencent CloudBase
+
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    name: Deploy static site to CloudBase
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Node.js
+
+      - name: Pull latest board from Gitee
+        if: github.event_name != 'push'
+        run: |
+          curl -sL --retry 3 "https://gitee.com/zikozhang/daily-news-board/raw/master/index.html" -o /tmp/board.html
+          test -s /tmp/board.html
+          grep -q "每日新闻" /tmp/board.html
+          cp /tmp/board.html site/index.html
+
+      - name: Restore deployed hash
+        if: github.event_name != 'push'
+        uses: actions/cache/restore@v4
+        with:
+          path: .deployed-hash
+          key: deployed-hash-${{ github.run_id }}
+          restore-keys: |
+            deployed-hash-
+
+      - name: Check whether deploy is needed
+        id: need
+        run: |
+          h=$(sha256sum site/index.html | cut -d' ' -f1)
+          echo "current hash: $h"
+          if [ "${{ github.event_name }}" != "push" ] && [ -f .deployed-hash ] && [ "$(cat .deployed-hash)" = "$h" ]; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            echo "$h" > .deployed-hash
+          fi
+
+      - name: Set up Node.js
+        if: steps.need.outputs.deploy == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - name: Install CloudBase CLI
+        if: steps.need.outputs.deploy == 'true'
         run: npm install -g @cloudbase/cli
+
       - name: Login to CloudBase
+        if: steps.need.outputs.deploy == 'true'
         run: tcb login --apiKeyId ${{ secrets.SECRET_ID }} --apiKey ${{ secrets.SECRET_KEY }}
-      - name: Deploy to CloudBase Static Hosting
+
+      - name: Deploy to CloudBase Hosting
+        if: steps.need.outputs.deploy == 'true'
         run: tcb hosting deploy ./site -e left-muskox-d9gu9n87j27c6304c
+
+      - name: Save deployed hash
+        if: github.event_name != 'push' && steps.need.outputs.deploy == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .deployed-hash
+          key: deployed-hash-${{ github.run_id }}
