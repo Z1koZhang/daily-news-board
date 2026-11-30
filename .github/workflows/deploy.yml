@@ -9,10 +9,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Deploy static to Tencent CloudBase
-        uses: TencentCloudBase/cloudbase-action@v2
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          secretId: ${{ secrets.SECRET_ID }}
-          secretKey: ${{ secrets.SECRET_KEY }}
-          envId: left-muskox-d9gu9n87j27c6304c
-          staticSrcPath: site
+          node-version: 20
+      - name: Install CloudBase CLI
+        run: npm install -g @cloudbase/cli
+      - name: Login to CloudBase
+        run: tcb login --apiKeyId ${{ secrets.SECRET_ID }} --apiKey ${{ secrets.SECRET_KEY }}
+      - name: Deploy to CloudBase Static Hosting
+        run: tcb hosting deploy ./site -e left-muskox-d9gu9n87j27c6304c
